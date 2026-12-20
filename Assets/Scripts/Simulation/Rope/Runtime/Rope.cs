@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Environment.Seperating_Axis_Theorem;
 using UnityEngine;
 
 namespace Environment.Rope
@@ -109,6 +108,16 @@ namespace Environment.Rope
             _sticksToRemove.Clear();
             _pointsToRemove.Clear();
             
+            // Remember where every point starts this step: the renderer interpolates
+            // from here, and the collision code uses it to know which side a point came from.
+            foreach (var point in _points)
+            {
+                point.renderFromPos = point.currentPos;
+                point.stepStartPos = point.currentPos;
+                point.hasContact = false;
+                point.contactCollider = null;
+            }
+
             // Simulate points
             foreach (var point in _points)
             {
@@ -124,11 +133,19 @@ namespace Environment.Rope
                 point.currentPos += gravityForce;
 
                 point.prevPos = posBeforeSimulation;
-                
-                
             }
-            ApplyConstraints();
-            HandleCollisions();
+
+            // Constraints and collisions are solved together: each iteration first pulls
+            // the sticks back to their length, then pushes everything out of the colliders.
+            // Before, collisions ran once after all iterations, so the sticks kept pulling
+            // points back into the walls.
+            BuildCollisionShapes();
+            for (int i = 0; i < _numIterations; i++)
+            {
+                ApplyConstraints();
+                HandleCollisions();
+            }
+            ApplyContactResponse();
             RemoveGarbage();
 
             // Add pending points and sticks to simulation
@@ -149,9 +166,7 @@ namespace Environment.Rope
                 _readyToAddToSimulation = false;
             }
 
-            // Update renderers
-            UpdateRenderers();
-
+            // Renderers are updated every frame from RopeSimulator.Update with interpolation.
             SetBoundaries();
         }
 
@@ -174,46 +189,24 @@ namespace Environment.Rope
             }
         }
 
+        /// <summary>One pass over all sticks. Called once per solver iteration.</summary>
         private void ApplyConstraints()
         {
-            for (int i = 0; i < _numIterations; i++)
+            foreach (var stick in _sticks)
             {
-                foreach (var stick in _sticks)
-                {
-                    var distance = Vector2.Distance(stick.pointA.currentPos, stick.pointB.currentPos);
-                    var difference = stick.length - distance;
-                    var correction = difference / 2f;
-                    var direction = (stick.pointA.currentPos - stick.pointB.currentPos).normalized;
+                var distance = Vector2.Distance(stick.pointA.currentPos, stick.pointB.currentPos);
+                var difference = stick.length - distance;
+                var correction = difference / 2f;
+                var direction = (stick.pointA.currentPos - stick.pointB.currentPos).normalized;
 
-                    if (!stick.pointA.isFixed)
-                        stick.pointA.currentPos += direction * correction;
+                if (!stick.pointA.isFixed)
+                    stick.pointA.currentPos += direction * correction;
 
-                    if (!stick.pointB.isFixed)
-                        stick.pointB.currentPos -= direction * correction;
-                }
+                if (!stick.pointB.isFixed)
+                    stick.pointB.currentPos -= direction * correction;
             }
         }
 
-        private void HandleCollisions()
-        {
-            var colliders = RopeSimulator.Instance.GetColliders();
-            if (colliders.Count == 0) return;
-            foreach (var col in colliders)
-            {
-                foreach (var point in _points)
-                {
-                    if(col.GetType() == typeof(SatBoxCollider))
-                    {
-                        var boxCol = col as SatBoxCollider;
-                        if (Vector2.Distance(point.currentPos, col.transform.position) > boxCol.size.x + .5f) continue;
-                        CheckCircleVsBoxCollision(point, boxCol);
-                    }
-                }
-            }
-            
-            
-        }
-        
         private void RemoveGarbage()
         {
             foreach (var stick in _sticksToRemove)
@@ -240,16 +233,20 @@ namespace Environment.Rope
             }
         }
 
-        private void UpdateRenderers()
+        /// <summary>
+        /// Draws the rope between the last two physics steps. alpha = 0 is the previous
+        /// step, 1 is the latest one. Called every frame from RopeSimulator.Update.
+        /// </summary>
+        public void UpdateRenderers(float alpha)
         {
             foreach (var point in _points)
             {
-                point.UpdateRenderer();
+                point.UpdateRenderer(alpha);
             }
 
             foreach (var stick in _sticks)
             {
-                stick.UpdatePositions();
+                stick.UpdatePositions(alpha);
             }
         }
 
