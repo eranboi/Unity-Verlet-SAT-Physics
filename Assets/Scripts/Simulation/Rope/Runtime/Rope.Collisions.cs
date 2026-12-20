@@ -203,7 +203,11 @@ namespace Environment.Rope
 
             point.hasContact = true;
             point.contactNormal = worldNormal;
-            point.contactCollider = box.collider;
+            point.contactPoint = box.ToWorld(newLocal) - worldNormal * radius;
+            point.contactFriction = box.collider.friction;
+            point.contactBounciness = box.collider.bounciness;
+            point.contactTears = box.collider.tearRope;
+            point.contactHasBody = false;
         }
 
         /// <summary>
@@ -357,13 +361,13 @@ namespace Environment.Rope
         /// </summary>
         private void ApplyContactResponse()
         {
+            var dt = Time.fixedDeltaTime;
+
             foreach (var point in _points)
             {
-                if (!point.hasContact || point.contactCollider == null) continue;
+                if (!point.hasContact) continue;
 
-                var col = point.contactCollider;
-
-                if (col.tearRope)
+                if (point.contactTears)
                 {
                     TearAtPoint(point);
                     _pointsToRemove.Add(point);
@@ -371,31 +375,44 @@ namespace Environment.Rope
 
                 if (point.isFixed) continue;
 
-                if (col.friction > 0)
+                // Velocity into the surface before the response, for pushing bodies below.
+                var normalSpeedBefore = Vector2.Dot(point.currentPos - point.prevPos, point.contactNormal);
+
+                if (point.contactFriction > 0)
                 {
-                    ApplyFriction(point, col, point.contactNormal);
+                    ApplyFriction(point, point.contactFriction, point.contactNormal);
                 }
 
-                ApplyBounce(point, col, point.contactNormal);
+                ApplyBounce(point, point.contactBounciness, point.contactNormal);
+
+                // Newton's third law: whatever velocity the rope lost against a Physics Core
+                // body goes into that body as an impulse at the contact point.
+                if (point.contactHasBody && normalSpeedBefore < 0f && dt > 0f)
+                {
+                    var normalSpeedAfter = Vector2.Dot(point.currentPos - point.prevPos, point.contactNormal);
+                    var deltaVelocity = (normalSpeedAfter - normalSpeedBefore) / dt;
+                    var impulse = point.contactNormal * (pointMass * deltaVelocity);
+                    PushPhysicsCoreBody(point.contactBody, -impulse, point.contactPoint);
+                }
             }
         }
 
-        private void ApplyFriction(Point colA, SatCollider colB, Vector2 normal)
+        private void ApplyFriction(Point colA, float friction, Vector2 normal)
         {
             // Find the collision velocity
             var collisionVelocity = colA.currentPos - colA.prevPos;
 
             // Get the speed in the normal direction
             var normalSpeed = Vector2.Dot(collisionVelocity, normal);
-
+            
             // What part of the velocity is normal to the surface
             var normalVelocity = normal * normalSpeed;
-
+            
             // Get the tangent velocity (parallel to the surface)
             var tangentVelocity = collisionVelocity - normalVelocity;
 
             // Decrease tangent velocity based on friction
-            tangentVelocity *= (1f - colB.friction); // friction 0-1 arası
+            tangentVelocity *= (1f - Mathf.Clamp01(friction)); // friction 0-1 arası
 
             // Combine the velocities back together
             Vector2 newVelocity = normalVelocity + tangentVelocity;
@@ -404,10 +421,10 @@ namespace Environment.Rope
             colA.prevPos = colA.currentPos - newVelocity;
         }
 
-        private void ApplyBounce(Point colA, SatCollider colB, Vector2 normal)
+        private void ApplyBounce(Point colA, float bounciness, Vector2 normal)
         {
             var velocity = colA.currentPos - colA.prevPos;
-
+    
             // Get the speed in the normal direction
             var normalSpeed = Vector2.Dot(velocity, normal);
 
@@ -417,17 +434,17 @@ namespace Environment.Rope
 
             // What part of the velocity is normal to the surface
             var normalVelocity = normalSpeed * normal;
-
+            
             // Get the tangent velocity (parallel to the surface)
             var tangentVelocity = velocity - normalVelocity;
-
+    
             // Apply bounce by inverting normal velocity and scaling by bounciness
             // bounciness = 1: perfect bounce, 0: no bounce
-            normalVelocity = -normalVelocity * colB.bounciness;
-
+            normalVelocity = -normalVelocity * bounciness;
+    
             // Combine the velocities back together
             var newVelocity = normalVelocity + tangentVelocity;
-
+    
             // Update prevPos for Verlet integration
             colA.prevPos = colA.currentPos - newVelocity;
         }

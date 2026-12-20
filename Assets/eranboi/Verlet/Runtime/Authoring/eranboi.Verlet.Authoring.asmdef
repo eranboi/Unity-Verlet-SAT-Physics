@@ -1,0 +1,16 @@
+{
+    "name": "eranboi.Verlet.Authoring",
+    "rootNamespace": "eranboi.Verlet.Authoring",
+    "references": [
+        "eranboi.Verlet"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
