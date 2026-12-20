@@ -13,6 +13,8 @@ namespace Environment.Rope
         private float pointSize = 0.1f;
 
         [SerializeField] private float stickWidth = 0.1f;
+        [Tooltip("Mass of one point. Only used to push Physics Core 2D bodies the rope hits.")]
+        [SerializeField] private float pointMass = 0.05f;
         [SerializeField] private Material lineMaterial;
         [SerializeField] private GameObject pointPrefab;
 
@@ -115,7 +117,7 @@ namespace Environment.Rope
                 point.renderFromPos = point.currentPos;
                 point.stepStartPos = point.currentPos;
                 point.hasContact = false;
-                point.contactCollider = null;
+                point.contactHasBody = false;
             }
 
             // Simulate points
@@ -140,10 +142,13 @@ namespace Environment.Rope
             // Before, collisions ran once after all iterations, so the sticks kept pulling
             // points back into the walls.
             BuildCollisionShapes();
+            var usePhysicsCore = BeginPhysicsCoreStep();
             for (int i = 0; i < _numIterations; i++)
             {
                 ApplyConstraints();
                 HandleCollisions();
+                if (usePhysicsCore)
+                    CollideWithPhysicsCore();
             }
             ApplyContactResponse();
             RemoveGarbage();
