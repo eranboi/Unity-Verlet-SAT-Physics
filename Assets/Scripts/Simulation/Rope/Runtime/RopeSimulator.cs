@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using ArrowPath.Utils;
 using Environment.Rope;
 using Environment.Seperating_Axis_Theorem;
+using Unity.U2D.Physics;
 using UnityEngine;
 
 /// <summary>
@@ -22,6 +23,10 @@ using UnityEngine;
         [SerializeField] private bool stickCollisions = true;
         [Tooltip("Draw ropes between the last two physics steps so motion is smooth at any frame rate.")]
         [SerializeField] private bool interpolate = true;
+
+        [Header("Physics Core 2D")]
+        [Tooltip("Collide ropes with shapes in the Physics Core 2D default world (ground, walls, props).")]
+        [SerializeField] private bool collideWithPhysicsCore = true;
         
         [Header("Colliders")]
         private readonly List<SatCollider> _colliders = new();
@@ -34,6 +39,12 @@ using UnityEngine;
         public bool IsSimulating => simulate;
         public float TearLength => tearLength;
         public bool StickCollisions => stickCollisions;
+        public bool CollideWithPhysicsCore => collideWithPhysicsCore;
+
+        // The rope only reads from this world (queries) and pushes its dynamic bodies.
+        // It never adds bodies of its own to it.
+        public PhysicsWorld PhysicsCoreWorld => PhysicsWorld.defaultWorld;
+        public PhysicsQuery.QueryFilter PhysicsCoreFilter => PhysicsQuery.QueryFilter.Everything;
 
         private void FixedUpdate()
         {

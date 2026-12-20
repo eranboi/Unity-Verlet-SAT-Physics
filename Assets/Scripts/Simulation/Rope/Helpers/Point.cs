@@ -22,10 +22,17 @@ namespace Environment.Rope
         [System.NonSerialized] public Vector2 renderFromPos;
 
         // Contact found during this step. Friction and bounce are applied once per step
-        // from this, not once per solver iteration.
+        // from this, not once per solver iteration. Filled by both the SAT colliders and
+        // the Physics Core 2D world, so the response code doesn't care where it came from.
         [System.NonSerialized] public bool hasContact;
-        [System.NonSerialized] public Vector2 contactNormal;
-        [System.NonSerialized] public SatCollider contactCollider;
+        [System.NonSerialized] public Vector2 contactNormal;   // points out of the surface
+        [System.NonSerialized] public Vector2 contactPoint;    // on the surface, world space
+        [System.NonSerialized] public float contactFriction;
+        [System.NonSerialized] public float contactBounciness;
+        [System.NonSerialized] public bool contactTears;
+        // Set when the surface is a Physics Core 2D body, so the rope can push it back.
+        [System.NonSerialized] public bool contactHasBody;
+        [System.NonSerialized] public Unity.U2D.Physics.PhysicsBody contactBody;
         
         private readonly HashSet<Stick> _connectedSticks = new();
         private readonly Color _fixedColor = new(1f, 0f, 0.4f);
