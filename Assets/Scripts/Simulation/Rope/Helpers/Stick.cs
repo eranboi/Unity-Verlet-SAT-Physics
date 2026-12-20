@@ -65,6 +65,15 @@ namespace Environment.Rope
             }
         }
 
+        public void UpdatePositions(float alpha)
+        {
+            if (_lineRenderer != null)
+            {
+                _lineRenderer.SetPosition(0, pointA.GetRenderPos(alpha));
+                _lineRenderer.SetPosition(1, pointB.GetRenderPos(alpha));
+            }
+        }
+
         public void Destroy()
         {
             if (gameObject != null)

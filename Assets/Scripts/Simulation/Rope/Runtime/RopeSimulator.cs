@@ -16,6 +16,12 @@ using UnityEngine;
         [SerializeField] [Range(1, 50)] private int numIterations = 10;
         [SerializeField] private bool simulate = true;
         [SerializeField] private float tearLength = 5f;
+
+        [Header("Collision & Rendering")]
+        [Tooltip("Also stop box corners from poking through the middle of sticks.")]
+        [SerializeField] private bool stickCollisions = true;
+        [Tooltip("Draw ropes between the last two physics steps so motion is smooth at any frame rate.")]
+        [SerializeField] private bool interpolate = true;
         
         [Header("Colliders")]
         private readonly List<SatCollider> _colliders = new();
@@ -27,6 +33,7 @@ using UnityEngine;
         public int NumIterations => numIterations;
         public bool IsSimulating => simulate;
         public float TearLength => tearLength;
+        public bool StickCollisions => stickCollisions;
 
         private void FixedUpdate()
         {
@@ -36,6 +43,22 @@ using UnityEngine;
             {
                 if (rope != null && rope.gameObject.activeInHierarchy)
                     rope.Simulate();
+            }
+        }
+
+        private void Update()
+        {
+            // Physics runs in FixedUpdate, the screen refreshes at its own rate. Drawing
+            // the latest physics state directly makes the rope stutter, so draw it
+            // between the previous and the latest physics step instead.
+            var alpha = 1f;
+            if (simulate && interpolate && Time.fixedDeltaTime > 0f)
+                alpha = Mathf.Clamp01((Time.time - Time.fixedTime) / Time.fixedDeltaTime);
+
+            foreach (var rope in _allRopes)
+            {
+                if (rope != null && rope.gameObject.activeInHierarchy)
+                    rope.UpdateRenderers(alpha);
             }
         }
 

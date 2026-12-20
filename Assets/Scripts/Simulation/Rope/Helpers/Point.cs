@@ -11,6 +11,21 @@ namespace Environment.Rope
         public Vector2 prevPos;
         public GameObject gameObject;
         public bool isFixed;
+
+        // Position at the start of the current physics step. Collision tests use the
+        // path from here to currentPos, so a fast point can't skip through a thin box
+        // and a deep point is pushed back out of the side it came from.
+        [System.NonSerialized] public Vector2 stepStartPos;
+
+        // Position at the end of the previous physics step. The renderer draws between
+        // this and currentPos so the motion looks smooth between FixedUpdates.
+        [System.NonSerialized] public Vector2 renderFromPos;
+
+        // Contact found during this step. Friction and bounce are applied once per step
+        // from this, not once per solver iteration.
+        [System.NonSerialized] public bool hasContact;
+        [System.NonSerialized] public Vector2 contactNormal;
+        [System.NonSerialized] public SatCollider contactCollider;
         
         private readonly HashSet<Stick> _connectedSticks = new();
         private readonly Color _fixedColor = new(1f, 0f, 0.4f);
@@ -22,6 +37,8 @@ namespace Environment.Rope
         {
             this.currentPos = currentPos;
             this.prevPos = prevPos;
+            stepStartPos = currentPos;
+            renderFromPos = currentPos;
             
             gameObject = Object.Instantiate(pointPrefab, parent, true);
             
@@ -48,10 +65,29 @@ namespace Environment.Rope
             return _connectedSticks.Count > 0;
         }
 
+        /// <summary>
+        /// Position to draw at. alpha is how far we are between the last two physics
+        /// steps (0..1). Fixed points are drawn where they are, so dragging them
+        /// with the mouse doesn't lag behind the cursor.
+        /// </summary>
+        public Vector2 GetRenderPos(float alpha)
+        {
+            if (isFixed) return currentPos;
+            return Vector2.Lerp(renderFromPos, currentPos, alpha);
+        }
+
+        /// <summary>Snaps the renderer to currentPos (used by the editor tools).</summary>
         public void UpdateRenderer()
         {
+            renderFromPos = currentPos;
             if (gameObject != null)
                 gameObject.transform.position = currentPos;
+        }
+
+        public void UpdateRenderer(float alpha)
+        {
+            if (gameObject != null)
+                gameObject.transform.position = GetRenderPos(alpha);
         }
 
         public void SetFixed(bool value)
