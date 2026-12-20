@@ -1,0 +1,17 @@
+{
+    "name": "eranboi.Verlet.PhysicsCore",
+    "rootNamespace": "eranboi.Verlet.PhysicsCore",
+    "references": [
+        "eranboi.Verlet",
+        "eranboi.Verlet.Authoring"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

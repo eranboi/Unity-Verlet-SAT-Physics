@@ -1,0 +1,18 @@
+{
+    "name": "eranboi.Verlet.Samples",
+    "rootNamespace": "eranboi.Verlet.Samples",
+    "references": [
+        "eranboi.Verlet",
+        "eranboi.Verlet.Authoring",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
